@@ -26,17 +26,23 @@ Install or verify the Wails CLI first:
 go install github.com/wailsapp/wails/v2/cmd/wails@latest
 ```
 
+Make sure the Go bin directory that received the install (for example `%USERPROFILE%\go\bin`, or your configured `GOBIN`) is on `PATH` so the `wails` command is available.
+
 Run the desktop app in development mode:
 
 ```powershell
 wails dev
 ```
 
+Run `wails dev` from the repo root. It launches the primary desktop window and uses the bound Go bridge instead of the legacy localhost UI transport.
+
 Build the Windows desktop app:
 
 ```powershell
 wails build
 ```
+
+Run `wails build` from the repo root with Go on `PATH`. On Windows, the packaged desktop binary is produced at `build/bin/portwatch.exe`.
 
 The Wails entrypoint in the repo root is the main PortWatch runtime. It creates the desktop app, starts the poller, and serves UI data through the bound Go bridge rather than through the legacy localhost HTTP UI path.
 

@@ -129,6 +129,51 @@ func TestAppGetPortsReturnsSnapshotState(t *testing.T) {
 	}
 }
 
+func TestAppGetPortsReturnsLiveEnoughDataAfterRefresh(t *testing.T) {
+	t.Parallel()
+
+	now := time.Unix(200, 0)
+	record := model.PortRecord{
+		Protocol:     "tcp",
+		LocalAddress: "127.0.0.1",
+		LocalPort:    43117,
+		PID:          4242,
+	}
+	collector := &fakeAppCollector{records: []model.PortRecord{record}}
+	snapSvc := snapshot.NewService(10)
+	snapSvc.Collector = collector
+	app := NewApp(snapSvc, &fakeAppProcessService{})
+	app.now = func() time.Time { return now }
+	app.refreshFn = snapSvc.Refresh
+
+	ports, err := app.GetPorts()
+	if err != nil {
+		t.Fatalf("GetPorts() before refresh error = %v", err)
+	}
+	if len(ports) != 0 {
+		t.Fatalf("len(ports) before refresh = %d, want 0", len(ports))
+	}
+
+	app.refreshOnce()
+
+	ports, err = app.GetPorts()
+	if err != nil {
+		t.Fatalf("GetPorts() after refresh error = %v", err)
+	}
+	if collector.calls != 1 {
+		t.Fatalf("collector calls = %d, want 1", collector.calls)
+	}
+	if len(ports) != 1 {
+		t.Fatalf("len(ports) after refresh = %d, want 1", len(ports))
+	}
+	if ports[0].LocalPort != record.LocalPort || ports[0].PID != record.PID {
+		t.Fatalf("GetPorts() after refresh = %+v, want refreshed record %+v", ports, record)
+	}
+	if ports[0].LastSeenUnix != now.Unix() {
+		t.Fatalf("GetPorts() after refresh last seen = %d, want %d", ports[0].LastSeenUnix, now.Unix())
+	}
+}
+
 func TestAppGetEventsReturnsRecentEvents(t *testing.T) {
 	t.Parallel()
 
@@ -150,6 +195,41 @@ func TestAppGetEventsReturnsRecentEvents(t *testing.T) {
 	}
 	if events[0].Type != snapshot.EventTypeOpened || events[0].Record.LocalPort != 3000 {
 		t.Fatalf("GetEvents() = %+v, want opened event for port 3000", events)
+	}
+}
+
+func TestAppGetEventsReturnsRecentEventsInExpectedOrder(t *testing.T) {
+	t.Parallel()
+
+	closedRecord := model.PortRecord{
+		Protocol:     "tcp",
+		LocalAddress: "127.0.0.1",
+		LocalPort:    3000,
+		PID:          99,
+	}
+	openedRecord := model.PortRecord{
+		Protocol:     "tcp",
+		LocalAddress: "127.0.0.1",
+		LocalPort:    5173,
+		PID:          42,
+	}
+	snapSvc := snapshot.NewService(2)
+	snapSvc.BuildNextSnapshot([]model.PortRecord{closedRecord}, time.Unix(100, 0))
+	snapSvc.BuildNextSnapshot([]model.PortRecord{openedRecord}, time.Unix(200, 0))
+	app := NewApp(snapSvc, &fakeAppProcessService{})
+
+	events, err := app.GetEvents()
+	if err != nil {
+		t.Fatalf("GetEvents() error = %v", err)
+	}
+	if len(events) != 2 {
+		t.Fatalf("len(events) = %d, want 2", len(events))
+	}
+	if events[0].Type != snapshot.EventTypeClosed || events[0].Record.LocalPort != closedRecord.LocalPort || events[0].SeenUnix != 200 {
+		t.Fatalf("GetEvents() first event = %+v, want closed event for port %d at 200", events[0], closedRecord.LocalPort)
+	}
+	if events[1].Type != snapshot.EventTypeOpened || events[1].Record.LocalPort != openedRecord.LocalPort || events[1].SeenUnix != 200 {
+		t.Fatalf("GetEvents() second event = %+v, want opened event for port %d at 200", events[1], openedRecord.LocalPort)
 	}
 }
 
@@ -215,6 +295,22 @@ type fakeAppProcessService struct {
 	killResult process.KillResult
 	lastPID    int32
 	killCalls  int
+}
+
+type fakeAppCollector struct {
+	records []model.PortRecord
+	err     error
+	calls   int
+}
+
+func (f *fakeAppCollector) Collect() ([]model.PortRecord, error) {
+	f.calls++
+	if f.err != nil {
+		return nil, f.err
+	}
+	records := make([]model.PortRecord, len(f.records))
+	copy(records, f.records)
+	return records, nil
 }
 
 func (f *fakeAppProcessService) Kill(pid int32) process.KillResult {
