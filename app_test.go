@@ -30,7 +30,7 @@ func TestAppStartupUsesStartupContextForPollerLifecycle(t *testing.T) {
 	defer cancel()
 
 	app := NewApp(snapshot.NewService(10), &fakeAppProcessService{})
-	app.pollEvery = 10 * time.Millisecond
+	app.pollEvery = time.Hour
 	app.logf = func(string, ...any) {}
 	firstRefresh := make(chan struct{})
 	var refreshCalls atomic.Int32
@@ -43,6 +43,10 @@ func TestAppStartupUsesStartupContextForPollerLifecycle(t *testing.T) {
 
 	app.startup(ctx)
 	defer app.shutdown(context.Background())
+	pollDone := app.pollDone
+	if pollDone == nil {
+		t.Fatal("startup did not register poller completion channel")
+	}
 
 	select {
 	case <-firstRefresh:
@@ -51,7 +55,11 @@ func TestAppStartupUsesStartupContextForPollerLifecycle(t *testing.T) {
 	}
 
 	cancel()
-	time.Sleep(50 * time.Millisecond)
+	select {
+	case <-pollDone:
+	case <-time.After(250 * time.Millisecond):
+		t.Fatal("poller did not stop after startup context cancel")
+	}
 
 	if got := refreshCalls.Load(); got != 1 {
 		t.Fatalf("refresh call count after startup context cancel = %d, want 1", got)
