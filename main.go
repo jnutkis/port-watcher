@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"io/fs"
 	"log"
 
@@ -17,7 +16,7 @@ func main() {
 		log.Fatalf("desktop assets not available: %v", err)
 	}
 
-	app := &App{}
+	app := newDesktopApp()
 
 	err = wails.Run(&options.App{
 		Title:  "PortWatch",
@@ -26,7 +25,7 @@ func main() {
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		OnStartup: app.startup,
+		OnStartup:  app.startup,
 		OnShutdown: app.shutdown,
 		Bind: []interface{}{
 			app,
@@ -36,13 +35,3 @@ func main() {
 		log.Fatal(err)
 	}
 }
-
-type App struct {
-	ctx context.Context
-}
-
-func (a *App) startup(ctx context.Context) {
-	a.ctx = ctx
-}
-
-func (a *App) shutdown(context.Context) {}
