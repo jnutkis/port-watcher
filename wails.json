@@ -1,0 +1,14 @@
+{
+	"$schema": "https://wails.io/schemas/config.v2.json",
+	"name": "PortWatch",
+	"build:dir": "build",
+	"outputfilename": "portwatch",
+	"wailsjsdir": "frontend/wailsjs",
+	"info": {
+		"companyName": "PortWatch",
+		"productName": "PortWatch",
+		"productVersion": "0.1.0",
+		"copyright": "Copyright (c) 2026",
+		"comments": "Desktop shell bootstrap for PortWatch"
+	}
+}
