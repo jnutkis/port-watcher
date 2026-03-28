@@ -16,6 +16,9 @@ import (
 	"github.com/james/node-port-manager/web"
 )
 
+// cmd/portwatch remains a transitional localhost runner for desktop migration
+// debugging and compatibility checks. The repo-root Wails runtime is the
+// primary PortWatch entrypoint.
 func main() {
 	procSvc := process.NewService()
 	collector := &enrichingCollector{
@@ -36,7 +39,7 @@ func main() {
 
 	go runPoller(snapSvc)
 
-	log.Printf("portwatch running at http://%s", httpapi.DefaultAddr)
+	log.Printf("transitional localhost runner active at http://%s (primary runtime: repo-root Wails desktop app)", httpapi.DefaultAddr)
 	if err := httpServer.ListenAndServe(); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
@@ -73,14 +76,20 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func runPoller(snapSvc *snapshot.Service) {
+	refreshSnapshot(snapSvc)
+
 	ticker := time.NewTicker(1500 * time.Millisecond)
 	defer ticker.Stop()
 
 	for range ticker.C {
-		_, _, err := snapSvc.Refresh(time.Now())
-		if err != nil {
-			log.Printf("refresh error: %v", err)
-		}
+		refreshSnapshot(snapSvc)
+	}
+}
+
+func refreshSnapshot(snapSvc *snapshot.Service) {
+	_, _, err := snapSvc.Refresh(time.Now())
+	if err != nil {
+		log.Printf("refresh error: %v", err)
 	}
 }
 
