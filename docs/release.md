@@ -35,9 +35,9 @@ wails build -nsis
 Expected outputs land in `build/bin/`:
 
 - `build/bin/portwatch.exe` - desktop executable
-- `build/bin/PortWatch-amd64-installer.exe` - Windows installer created by the current NSIS project template
+- `build/bin/PortWatch-<arch>-installer.exe` - Windows installer created by the current NSIS project template
 
-The local NSIS script at `build/windows/installer/project.nsi` currently writes the installer to `..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe`, which matches the observed `PortWatch-amd64-installer.exe` output in this worktree.
+The local NSIS script at `build/windows/installer/project.nsi` currently writes the installer to `..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe`. In this worktree's current `windows/amd64` build, that resolves to `build/bin/PortWatch-amd64-installer.exe`.
 
 ## WebView2 strategy
 
@@ -52,18 +52,20 @@ For public releases, that means the installer ships the PortWatch app and relies
 
 ## GitHub Releases assets
 
-Upload the installer `.exe` from `build/bin/` as the public release asset:
+Upload the generated installer `.exe` from `build/bin/` as the public release asset:
 
-- `build/bin/PortWatch-amd64-installer.exe`
+- `build/bin/PortWatch-<arch>-installer.exe`
 
-The raw desktop executable `build/bin/portwatch.exe` is a build output, but the public release path for this repository is the installer `.exe`, so the installer should be the primary GitHub Releases asset.
+For the current `windows/amd64` release target, that asset is `build/bin/PortWatch-amd64-installer.exe`.
+
+The raw desktop executable `build/bin/portwatch.exe` is a build output, but the public release path for this repository is the installer `.exe`, so the generated installer should be the primary GitHub Releases asset.
 
 ## Suggested release flow
 
 1. Update release notes and changelog entries for the version being published.
 2. Build the installer with `wails build -nsis`.
 3. Confirm the installer and desktop executable are present in `build/bin/`.
-4. Upload `build/bin/PortWatch-amd64-installer.exe` to GitHub Releases.
+4. Upload the generated `build/bin/*-installer.exe` file to GitHub Releases.
 5. Publish the release with notes that match the shipped version and installer branding.
 
 ## Final pre-release checklist
@@ -71,7 +73,7 @@ The raw desktop executable `build/bin/portwatch.exe` is a build output, but the 
 - [ ] `go test ./...`
 - [ ] `wails build -nsis`
 - [ ] confirm `build/bin/portwatch.exe` exists
-- [ ] confirm `build/bin/PortWatch-amd64-installer.exe` exists
+- [ ] confirm the generated `build/bin/*-installer.exe` exists for the release architecture
 - [ ] smoke-launch the installed app after running the installer
 - [ ] verify installer branding and version strings match `PortWatch` and the current version in `wails.json`
 - [ ] verify the GitHub Releases upload uses the installer `.exe` as the public asset
