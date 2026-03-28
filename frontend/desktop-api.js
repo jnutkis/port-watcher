@@ -27,9 +27,18 @@
     }
 
     /**
-     * Check if we're running in Wails desktop mode
+     * Check if we're running in Wails desktop mode with bindings available.
+     * This returns true only if the actual Wails Go bindings exist.
      */
     function isDesktopMode() {
+        return getWailsBindings() !== null;
+    }
+
+    /**
+     * Verify that Wails bindings are available.
+     * Returns true if bindings exist, false otherwise.
+     */
+    function hasWailsBindings() {
         return getWailsBindings() !== null;
     }
 
@@ -99,6 +108,7 @@
     // Export the desktop API
     window.PortWatchDesktopAPI = {
         isDesktopMode: isDesktopMode,
+        hasWailsBindings: hasWailsBindings,
         getPorts: getPorts,
         getEvents: getEvents,
         killProcess: killProcess,

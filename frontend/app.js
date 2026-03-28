@@ -53,6 +53,12 @@
             showFatalError('Desktop backend not available. Please restart the application.');
             return;
         }
+        // Check if Wails bindings are actually available (not just the adapter)
+        if (!window.PortWatchDesktopAPI.hasWailsBindings()) {
+            console.error('Wails bindings not available');
+            showFatalError('Desktop backend bindings unavailable. Please restart the application.');
+            return;
+        }
         cacheElements();
         bindEvents();
         startPolling();
@@ -124,7 +130,7 @@
             // Only update if this is still the current request (basic sequencing)
             portsData = data;
             consecutivePortsFailures = 0;
-            setErrorState(false);
+            updateErrorStateFromBothStreams();
             renderPorts();
         } catch (error) {
             console.error('Error fetching ports:', error);
@@ -147,7 +153,7 @@
             var data = await window.PortWatchDesktopAPI.getEvents();
             eventsData = data;
             consecutiveEventsFailures = 0;
-            setErrorState(false);
+            updateErrorStateFromBothStreams();
             renderEvents();
         } catch (error) {
             console.error('Error fetching events:', error);
@@ -159,10 +165,8 @@
     }
 
     function handlePollingError(type, error, failureCount) {
-        // Show error state in refresh indicator after consecutive failures
-        if (failureCount >= MAX_CONSECUTIVE_FAILURES) {
-            setErrorState(true);
-        }
+        // Update error state based on both streams
+        updateErrorStateFromBothStreams();
 
         // Show toast on first failure to inform user
         if (failureCount === 1) {
@@ -174,6 +178,16 @@
             }
             showToast('error', message);
         }
+    }
+
+    /**
+     * Update error indicator based on BOTH poll streams' failure counters.
+     * Error state is shown if EITHER stream has reached max consecutive failures.
+     */
+    function updateErrorStateFromBothStreams() {
+        var portsInError = consecutivePortsFailures >= MAX_CONSECUTIVE_FAILURES;
+        var eventsInError = consecutiveEventsFailures >= MAX_CONSECUTIVE_FAILURES;
+        setErrorState(portsInError || eventsInError);
     }
 
     function setErrorState(hasError) {
