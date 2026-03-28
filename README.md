@@ -12,12 +12,13 @@ Windows-first local port monitor for inspecting which local processes own ports.
 
 - Local-only: the app is intended to run on the local machine only.
 - Windows-first: the initial implementation targets Windows.
-- The existing browser-served UI and server bind to `127.0.0.1` only while the desktop shell is being migrated in.
+- The primary runtime is now the Wails desktop app at the repo root.
+- The localhost browser runner in `cmd/portwatch` remains available only as transitional debug and compatibility infrastructure during the migration.
 - The collector surfaces both IPv4 and IPv6 listeners, including loopback addresses like `127.0.0.1` and `::1`.
 - Process termination is always an explicit user action.
 - Some protected system processes may still require elevated permissions to inspect or terminate.
 
-## Desktop bootstrap (Wails shell)
+## Run the desktop app from source (primary path)
 
 Install or verify the Wails CLI first:
 
@@ -25,21 +26,21 @@ Install or verify the Wails CLI first:
 go install github.com/wailsapp/wails/v2/cmd/wails@latest
 ```
 
-Run the desktop shell in development mode:
+Run the desktop app in development mode:
 
 ```powershell
 wails dev
 ```
 
-Build the Windows desktop shell:
+Build the Windows desktop app:
 
 ```powershell
 wails build
 ```
 
-The root Wails entrypoint is now bootstrapped, but `cmd/portwatch` still exists as transitional debug infrastructure while the desktop bridge and frontend transport are migrated.
+The Wails entrypoint in the repo root is the main PortWatch runtime. It creates the desktop app, starts the poller, and serves UI data through the bound Go bridge rather than through the legacy localhost HTTP UI path.
 
-## Run the transitional browser runner from source
+## Run the transitional localhost runner from source
 
 ```powershell
 go run ./cmd/portwatch
@@ -47,19 +48,21 @@ go run ./cmd/portwatch
 
 Then open `http://127.0.0.1:43117` in your browser.
 
-## Build the transitional browser executable
+Use this path only for debug and compatibility checks while the desktop migration settles.
+
+## Build the transitional localhost executable
 
 ```powershell
 go build -o portwatch.exe ./cmd/portwatch
 ```
 
-## Run the transitional browser executable
+## Run the transitional localhost executable
 
 ```powershell
 .\portwatch.exe
 ```
 
-The app serves the UI and APIs at `http://127.0.0.1:43117`.
+The transitional runner serves the legacy UI and APIs at `http://127.0.0.1:43117`.
 
 ## Tests
 
@@ -73,6 +76,12 @@ Run the full test suite:
 
 ```powershell
 go test ./...
+```
+
+Build the desktop package after Go is on your `PATH`:
+
+```powershell
+wails build
 ```
 
 If Node.js is not installed, the optional Node integration test will skip while the rest of the suite continues to run.

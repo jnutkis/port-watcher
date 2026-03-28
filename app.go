@@ -62,6 +62,7 @@ func NewApp(snapshotSvc snapshotService, processSvc processKiller) *App {
 	}
 }
 
+// newDesktopApp assembles the primary Wails runtime bridge and poller wiring.
 func newDesktopApp() *App {
 	procSvc := process.NewService()
 	collector := &enrichingCollector{

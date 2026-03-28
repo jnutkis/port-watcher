@@ -13,15 +13,59 @@ import (
 //go:embed frontend/*
 var frontendFS embed.FS
 
+type desktopRuntime struct {
+	app     *App
+	options *options.App
+}
+
+type desktopRuntimeConfig struct {
+	app    *App
+	assets fs.FS
+}
+
 func main() {
-	assets, err := fs.Sub(frontendFS, "frontend")
+	runtime, err := newDesktopRuntime(desktopRuntimeConfig{})
 	if err != nil {
-		log.Fatalf("desktop assets not available: %v", err)
+		log.Fatal(err)
 	}
 
-	app := newDesktopApp()
+	err = wails.Run(runtime.options)
+	if err != nil {
+		log.Fatal(err)
+	}
+}
 
-	err = wails.Run(&options.App{
+func newDesktopRuntime(config desktopRuntimeConfig) (*desktopRuntime, error) {
+	app := config.app
+	if app == nil {
+		app = newDesktopApp()
+	}
+
+	assets := config.assets
+	if assets == nil {
+		var err error
+		assets, err = loadFrontendAssets()
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return &desktopRuntime{
+		app:     app,
+		options: newDesktopOptions(app, assets),
+	}, nil
+}
+
+func loadFrontendAssets() (fs.FS, error) {
+	assets, err := fs.Sub(frontendFS, "frontend")
+	if err != nil {
+		return nil, err
+	}
+	return assets, nil
+}
+
+func newDesktopOptions(app *App, assets fs.FS) *options.App {
+	return &options.App{
 		Title:  "PortWatch",
 		Width:  1280,
 		Height: 840,
@@ -33,8 +77,5 @@ func main() {
 		Bind: []interface{}{
 			app,
 		},
-	})
-	if err != nil {
-		log.Fatal(err)
 	}
 }
