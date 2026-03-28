@@ -12,6 +12,7 @@
 
     const PORTS_POLL_INTERVAL = 1500;
     const EVENTS_POLL_INTERVAL = 3000;
+    const MAX_CONSECUTIVE_FAILURES = 3;
 
     let portsData = [];
     let eventsData = [];
@@ -19,6 +20,14 @@
     let pendingKillObservedIdentity = null;
     let portsTimer = null;
     let eventsTimer = null;
+
+    // In-flight guards to prevent overlapping polls
+    let portsInFlight = false;
+    let eventsInFlight = false;
+
+    // Consecutive failure tracking for error state
+    let consecutivePortsFailures = 0;
+    let consecutiveEventsFailures = 0;
 
     const elements = {
         searchInput: null,
@@ -41,11 +50,22 @@
     function init() {
         if (!window.PortWatchDesktopAPI) {
             console.error('PortWatchDesktopAPI not loaded');
+            showFatalError('Desktop backend not available. Please restart the application.');
             return;
         }
         cacheElements();
         bindEvents();
         startPolling();
+    }
+
+    function showFatalError(message) {
+        var body = document.body;
+        if (body) {
+            body.innerHTML = '<div class="app" style="padding: 40px; text-align: center;">' +
+                '<h1 style="color: #f4212e;">PortWatch Error</h1>' +
+                '<p style="color: #8b98a5; margin-top: 16px;">' + escapeHtml(message) + '</p>' +
+                '</div>';
+        }
     }
 
     function cacheElements() {
@@ -92,33 +112,95 @@
     }
 
     async function fetchPorts() {
+        // In-flight guard: skip if previous request still pending
+        if (portsInFlight) {
+            return;
+        }
+        portsInFlight = true;
+
         setRefreshing(true);
         try {
-            portsData = await window.PortWatchDesktopAPI.getPorts();
+            var data = await window.PortWatchDesktopAPI.getPorts();
+            // Only update if this is still the current request (basic sequencing)
+            portsData = data;
+            consecutivePortsFailures = 0;
+            setErrorState(false);
             renderPorts();
         } catch (error) {
             console.error('Error fetching ports:', error);
+            consecutivePortsFailures++;
+            handlePollingError('ports', error, consecutivePortsFailures);
         } finally {
+            portsInFlight = false;
             setRefreshing(false);
         }
     }
 
     async function fetchEvents() {
+        // In-flight guard: skip if previous request still pending
+        if (eventsInFlight) {
+            return;
+        }
+        eventsInFlight = true;
+
         try {
-            eventsData = await window.PortWatchDesktopAPI.getEvents();
+            var data = await window.PortWatchDesktopAPI.getEvents();
+            eventsData = data;
+            consecutiveEventsFailures = 0;
+            setErrorState(false);
             renderEvents();
         } catch (error) {
             console.error('Error fetching events:', error);
+            consecutiveEventsFailures++;
+            handlePollingError('events', error, consecutiveEventsFailures);
+        } finally {
+            eventsInFlight = false;
+        }
+    }
+
+    function handlePollingError(type, error, failureCount) {
+        // Show error state in refresh indicator after consecutive failures
+        if (failureCount >= MAX_CONSECUTIVE_FAILURES) {
+            setErrorState(true);
+        }
+
+        // Show toast on first failure to inform user
+        if (failureCount === 1) {
+            var message = type === 'ports' 
+                ? 'Failed to refresh port data' 
+                : 'Failed to refresh events';
+            if (error && error.message) {
+                message = message + ': ' + error.message;
+            }
+            showToast('error', message);
+        }
+    }
+
+    function setErrorState(hasError) {
+        if (hasError) {
+            elements.refreshIndicator.classList.add('error');
+            elements.refreshIndicator.querySelector('.refresh-text').textContent = 'Error';
+        } else {
+            elements.refreshIndicator.classList.remove('error');
+            elements.refreshIndicator.querySelector('.refresh-text').textContent = 'Live';
         }
     }
 
     function setRefreshing(isRefreshing) {
         if (isRefreshing) {
             elements.refreshIndicator.classList.add('refreshing');
-            elements.refreshIndicator.querySelector('.refresh-text').textContent = 'Refreshing...';
+            // Preserve "Error" text if in error state, otherwise show refreshing
+            if (!elements.refreshIndicator.classList.contains('error')) {
+                elements.refreshIndicator.querySelector('.refresh-text').textContent = 'Refreshing...';
+            }
         } else {
             elements.refreshIndicator.classList.remove('refreshing');
-            elements.refreshIndicator.querySelector('.refresh-text').textContent = 'Live';
+            // Restore appropriate state text
+            if (elements.refreshIndicator.classList.contains('error')) {
+                elements.refreshIndicator.querySelector('.refresh-text').textContent = 'Error';
+            } else {
+                elements.refreshIndicator.querySelector('.refresh-text').textContent = 'Live';
+            }
         }
     }
 

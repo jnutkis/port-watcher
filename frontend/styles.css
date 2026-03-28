@@ -92,6 +92,15 @@ body {
     animation: blink 0.5s ease-in-out infinite;
 }
 
+.refresh-indicator.error .refresh-dot {
+    background: var(--accent-danger);
+    animation: none;
+}
+
+.refresh-indicator.error {
+    color: var(--accent-danger);
+}
+
 @keyframes pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.5; }
