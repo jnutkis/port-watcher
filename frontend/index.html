@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PortWatch - Local Port Monitor</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="header-brand">
+                <h1>PortWatch</h1>
+                <span class="tagline">Local Port Monitor</span>
+            </div>
+            <div class="refresh-indicator" id="refresh-indicator">
+                <span class="refresh-dot"></span>
+                <span class="refresh-text">Live</span>
+            </div>
+        </header>
+
+        <section class="controls">
+            <div class="search-wrapper">
+                <input type="text" id="search" class="search-input" placeholder="Search by port, process, or address..." autocomplete="off">
+            </div>
+            <div class="toggles">
+                <label class="toggle">
+                    <input type="checkbox" id="node-only">
+                    <span class="toggle-label">
+                        <span class="toggle-icon node-icon">N</span>
+                        Node only
+                    </span>
+                </label>
+                <label class="toggle">
+                    <input type="checkbox" id="listening-only">
+                    <span class="toggle-label">
+                        <span class="toggle-icon listen-icon">L</span>
+                        Listening only
+                    </span>
+                </label>
+            </div>
+        </section>
+
+        <main class="main-content">
+            <section class="ports-section">
+                <div class="section-header">
+                    <h2>Active Ports</h2>
+                    <span class="count-badge" id="ports-count">0</span>
+                </div>
+                <div class="table-wrapper">
+                    <table class="ports-table" id="ports-table">
+                        <thead>
+                            <tr>
+                                <th class="col-proto">Proto</th>
+                                <th class="col-local">Local Address</th>
+                                <th class="col-remote">Remote</th>
+                                <th class="col-state">State</th>
+                                <th class="col-pid">PID</th>
+                                <th class="col-process">Process</th>
+                                <th class="col-cmd">Command</th>
+                                <th class="col-actions">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ports-body">
+                            <tr class="empty-row">
+                                <td colspan="8">
+                                    <div class="empty-state">
+                                        <span class="empty-icon">...</span>
+                                        <span>Scanning ports...</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="events-section">
+                <div class="section-header">
+                    <h2>Recent Events</h2>
+                    <span class="count-badge" id="events-count">0</span>
+                </div>
+                <div class="events-list" id="events-list">
+                    <div class="empty-state">
+                        <span class="empty-icon">...</span>
+                        <span>Waiting for events...</span>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <span>Desktop App</span>
+            <span class="separator">|</span>
+            <span>Localhost only</span>
+        </footer>
+    </div>
+
+    <div class="modal-overlay" id="kill-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Confirm Process Termination</h3>
+            </div>
+            <div class="modal-body">
+                <p class="modal-warning">This action cannot be undone.</p>
+                <div class="modal-details" id="kill-details">
+                    <div class="detail-row">
+                        <span class="detail-label">PID:</span>
+                        <span class="detail-value" id="kill-pid">-</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Process:</span>
+                        <span class="detail-value" id="kill-process">-</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Port:</span>
+                        <span class="detail-value" id="kill-port">-</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="kill-cancel">Cancel</button>
+                <button class="btn btn-danger" id="kill-confirm">Terminate Process</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Wails IPC runtime - required for desktop bindings -->
+    <script src="/wails/ipc.js"></script>
+    <!-- Desktop API adapter -->
+    <script src="desktop-api.js"></script>
+    <!-- Application logic -->
+    <script src="app.js"></script>
+</body>
+</html>

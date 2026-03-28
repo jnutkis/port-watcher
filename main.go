@@ -1,17 +1,20 @@
 package main
 
 import (
+	"embed"
 	"io/fs"
 	"log"
 
-	"github.com/james/node-port-manager/web"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 )
 
+//go:embed frontend/*
+var frontendFS embed.FS
+
 func main() {
-	assets, err := fs.Sub(web.StaticFS, "static")
+	assets, err := fs.Sub(frontendFS, "frontend")
 	if err != nil {
 		log.Fatalf("desktop assets not available: %v", err)
 	}
