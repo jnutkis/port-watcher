@@ -2,6 +2,7 @@ package main
 
 import (
 	"embed"
+	"fmt"
 	"io/fs"
 	"log"
 
@@ -12,6 +13,15 @@ import (
 
 //go:embed frontend/*
 var frontendFS embed.FS
+
+var desktopAssetsLoader = loadFrontendAssets
+
+var requiredDesktopAssetFiles = []string{
+	"index.html",
+	"app.js",
+	"desktop-api.js",
+	"styles.css",
+}
 
 type desktopRuntime struct {
 	app     *App
@@ -44,10 +54,13 @@ func newDesktopRuntime(config desktopRuntimeConfig) (*desktopRuntime, error) {
 	assets := config.assets
 	if assets == nil {
 		var err error
-		assets, err = loadFrontendAssets()
+		assets, err = desktopAssetsLoader()
 		if err != nil {
 			return nil, err
 		}
+	}
+	if err := validateDesktopAssets(assets); err != nil {
+		return nil, err
 	}
 
 	return &desktopRuntime{
@@ -62,6 +75,15 @@ func loadFrontendAssets() (fs.FS, error) {
 		return nil, err
 	}
 	return assets, nil
+}
+
+func validateDesktopAssets(assets fs.FS) error {
+	for _, name := range requiredDesktopAssetFiles {
+		if _, err := fs.Stat(assets, name); err != nil {
+			return fmt.Errorf("desktop asset %q not available: %w", name, err)
+		}
+	}
+	return nil
 }
 
 func newDesktopOptions(app *App, assets fs.FS) *options.App {

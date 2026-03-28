@@ -76,14 +76,20 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func runPoller(snapSvc *snapshot.Service) {
+	refreshSnapshot(snapSvc)
+
 	ticker := time.NewTicker(1500 * time.Millisecond)
 	defer ticker.Stop()
 
 	for range ticker.C {
-		_, _, err := snapSvc.Refresh(time.Now())
-		if err != nil {
-			log.Printf("refresh error: %v", err)
-		}
+		refreshSnapshot(snapSvc)
+	}
+}
+
+func refreshSnapshot(snapSvc *snapshot.Service) {
+	_, _, err := snapSvc.Refresh(time.Now())
+	if err != nil {
+		log.Printf("refresh error: %v", err)
 	}
 }
 
