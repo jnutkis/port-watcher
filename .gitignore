@@ -1,0 +1,8 @@
+.worktrees/
+portwatch.exe
+portwatch.exe~
+app.log
+node.log
+nul
+build/bin/
+frontend/wailsjs/
