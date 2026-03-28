@@ -1,26 +1,45 @@
-# node-port-manager
+# PortWatch
 
-Windows-first local port monitor for inspecting which local processes own ports.
+PortWatch is a Windows desktop app for seeing which local processes own which TCP and UDP ports.
 
-## Requirements
+Built with Wails, PortWatch gives you a single desktop window for inspecting active listeners and connections, spotting recent port activity, and deliberately terminating a selected process when you need to free a port.
 
-- Windows for the live collector, process control, and local UI flow.
-- Go 1.22 or newer installed if you want to build from source.
-- Node.js is only required for the optional Node integration test in `tests/integration/node_port_detection_test.go`.
+## Features
 
-## Scope and safety
+- View active TCP and UDP ports with local address, remote address, socket state, PID, process name, and command line details.
+- Search by port, process, PID, or address from the main desktop view.
+- Filter the list to Node.js processes or listening sockets only.
+- Review recent open and close events in the desktop app.
+- Terminate a selected process with an explicit confirmation step.
 
-- Local-only: the app is intended to run on the local machine only.
-- Windows-first: the initial implementation targets Windows.
-- The primary runtime is now the Wails desktop app at the repo root.
-- The localhost browser runner in `cmd/portwatch` remains available only as transitional debug and compatibility infrastructure during the migration.
-- The collector surfaces both IPv4 and IPv6 listeners, including loopback addresses like `127.0.0.1` and `::1`.
-- Process termination is always an explicit user action.
-- Some protected system processes may still require elevated permissions to inspect or terminate.
+## Install
 
-## Run the desktop app from source (primary path)
+PortWatch is released as a Windows installer `.exe` on GitHub Releases.
 
-Install or verify the Wails CLI first:
+1. Download the latest installer `.exe` from GitHub Releases.
+2. Run the installer on Windows.
+3. Launch PortWatch and use the desktop app as the primary runtime.
+
+The public release path is the installer `.exe`. This repository does not currently publish MSI packages.
+
+## Safety
+
+- Windows-first: PortWatch is currently built and documented for Windows desktop use.
+- Local-only: the app inspects ports and processes on the local machine only.
+- Explicit actions: process termination happens only when you deliberately confirm it.
+- Protected processes: some system or elevated processes may not expose full details or may resist termination without additional permissions.
+- Desktop-first: the Wails desktop app is the primary product experience for this repository.
+
+## Build from source
+
+Prerequisites:
+
+- Windows
+- Go 1.22 or newer
+- Wails CLI
+- Node.js only if you want to run the optional Node integration test
+
+Install the Wails CLI:
 
 ```powershell
 go install github.com/wailsapp/wails/v2/cmd/wails@latest
@@ -28,49 +47,27 @@ go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
 Make sure the Go bin directory that received the install (for example `%USERPROFILE%\go\bin`, or your configured `GOBIN`) is on `PATH` so the `wails` command is available.
 
+Build the desktop executable:
+
+```powershell
+wails build
+```
+
+Run the command from the repository root. The Windows desktop executable is produced at `build/bin/portwatch.exe`.
+
+## Development
+
 Run the desktop app in development mode:
 
 ```powershell
 wails dev
 ```
 
-Run `wails dev` from the repo root. It launches the primary desktop window and uses the bound Go bridge instead of the legacy localhost UI transport.
-
-Build the Windows desktop app:
+Run the full Go test suite:
 
 ```powershell
-wails build
+go test ./...
 ```
-
-Run `wails build` from the repo root with Go on `PATH`. On Windows, the packaged desktop binary is produced at `build/bin/portwatch.exe`.
-
-The Wails entrypoint in the repo root is the main PortWatch runtime. It creates the desktop app, starts the poller, and serves UI data through the bound Go bridge rather than through the legacy localhost HTTP UI path.
-
-## Run the transitional localhost runner from source
-
-```powershell
-go run ./cmd/portwatch
-```
-
-Then open `http://127.0.0.1:43117` in your browser.
-
-Use this path only for debug and compatibility checks while the desktop migration settles.
-
-## Build the transitional localhost executable
-
-```powershell
-go build -o portwatch.exe ./cmd/portwatch
-```
-
-## Run the transitional localhost executable
-
-```powershell
-.\portwatch.exe
-```
-
-The transitional runner serves the legacy UI and APIs at `http://127.0.0.1:43117`.
-
-## Tests
 
 Run the integration package:
 
@@ -78,16 +75,14 @@ Run the integration package:
 go test ./tests/integration -v
 ```
 
-Run the full test suite:
-
-```powershell
-go test ./...
-```
-
-Build the desktop package after Go is on your `PATH`:
-
-```powershell
-wails build
-```
-
 If Node.js is not installed, the optional Node integration test will skip while the rest of the suite continues to run.
+
+## Advanced debug path
+
+The legacy localhost runner remains in the repository only as a transitional debug and compatibility path while the desktop-first release shape settles.
+
+```powershell
+go run ./cmd/portwatch
+```
+
+Then open `http://127.0.0.1:43117` in your browser.
