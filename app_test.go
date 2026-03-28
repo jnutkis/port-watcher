@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,6 +22,86 @@ func TestAppStartupStoresContext(t *testing.T) {
 
 	if app.ctx != ctx {
 		t.Fatalf("startup() context = %v, want %v", app.ctx, ctx)
+	}
+}
+
+func TestAppStartupUsesStartupContextForPollerLifecycle(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	app := NewApp(snapshot.NewService(10), &fakeAppProcessService{})
+	app.pollEvery = 10 * time.Millisecond
+	app.logf = func(string, ...any) {}
+	firstRefresh := make(chan struct{})
+	var refreshCalls atomic.Int32
+	app.refreshFn = func(time.Time) ([]model.PortRecord, []snapshot.Event, error) {
+		if refreshCalls.Add(1) == 1 {
+			close(firstRefresh)
+		}
+		return nil, nil, nil
+	}
+
+	app.startup(ctx)
+	defer app.shutdown(context.Background())
+
+	select {
+	case <-firstRefresh:
+	case <-time.After(250 * time.Millisecond):
+		t.Fatal("poller did not perform initial refresh")
+	}
+
+	cancel()
+	time.Sleep(50 * time.Millisecond)
+
+	if got := refreshCalls.Load(); got != 1 {
+		t.Fatalf("refresh call count after startup context cancel = %d, want 1", got)
+	}
+}
+
+func TestAppShutdownDoesNotBlockForeverOnStalledRefresh(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	app := NewApp(snapshot.NewService(10), &fakeAppProcessService{})
+	app.pollEvery = time.Hour
+	app.logf = func(string, ...any) {}
+	refreshEntered := make(chan struct{})
+	refreshRelease := make(chan struct{})
+	refreshExited := make(chan struct{})
+	app.refreshFn = func(time.Time) ([]model.PortRecord, []snapshot.Event, error) {
+		close(refreshEntered)
+		defer close(refreshExited)
+		<-refreshRelease
+		return nil, nil, nil
+	}
+
+	app.startup(ctx)
+
+	select {
+	case <-refreshEntered:
+	case <-time.After(250 * time.Millisecond):
+		t.Fatal("poller did not enter refresh")
+	}
+
+	shutdownDone := make(chan struct{})
+	go func() {
+		app.shutdown(context.Background())
+		close(shutdownDone)
+	}()
+
+	select {
+	case <-shutdownDone:
+	case <-time.After(250 * time.Millisecond):
+		close(refreshRelease)
+		<-shutdownDone
+		t.Fatal("shutdown blocked while refresh was stalled")
+	}
+
+	close(refreshRelease)
+	select {
+	case <-refreshExited:
+	case <-time.After(250 * time.Millisecond):
+		t.Fatal("stalled refresh did not exit after release")
 	}
 }
 

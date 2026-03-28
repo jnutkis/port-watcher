@@ -17,6 +17,8 @@ import (
 
 const defaultPollInterval = 1500 * time.Millisecond
 
+const defaultPollShutdownTimeout = 100 * time.Millisecond
+
 var (
 	ErrSnapshotServiceNotConfigured = errors.New("snapshot service not configured")
 	ErrProcessServiceNotConfigured  = errors.New("process service not configured")
@@ -41,6 +43,7 @@ type App struct {
 	processSvc  processKiller
 	refreshFn   func(time.Time) ([]model.PortRecord, []snapshot.Event, error)
 	pollEvery   time.Duration
+	pollTimeout time.Duration
 	now         func() time.Time
 	logf        func(string, ...any)
 
@@ -54,6 +57,7 @@ func NewApp(snapshotSvc snapshotService, processSvc processKiller) *App {
 		snapshotSvc: snapshotSvc,
 		processSvc:  processSvc,
 		now:         time.Now,
+		pollTimeout: defaultPollShutdownTimeout,
 		logf:        log.Printf,
 	}
 }
@@ -76,7 +80,7 @@ func newDesktopApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	a.startPoller()
+	a.startPoller(ctx)
 }
 
 func (a *App) shutdown(context.Context) {
@@ -116,7 +120,7 @@ func (a *App) KillProcess(pid int32, observedIdentity string) (process.KillResul
 	return a.processSvc.Kill(pid), nil
 }
 
-func (a *App) startPoller() {
+func (a *App) startPoller(parent context.Context) {
 	if a == nil || a.refreshFn == nil || a.pollEvery <= 0 {
 		return
 	}
@@ -127,7 +131,11 @@ func (a *App) startPoller() {
 		return
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	if parent == nil {
+		parent = context.Background()
+	}
+
+	ctx, cancel := context.WithCancel(parent)
 	done := make(chan struct{})
 	a.pollCancel = cancel
 	a.pollDone = done
@@ -151,7 +159,21 @@ func (a *App) stopPoller() {
 		cancel()
 	}
 	if done != nil {
-		<-done
+		timeout := a.pollTimeout
+		if timeout <= 0 {
+			timeout = defaultPollShutdownTimeout
+		}
+
+		timer := time.NewTimer(timeout)
+		defer timer.Stop()
+
+		select {
+		case <-done:
+		case <-timer.C:
+			if a.logf != nil {
+				a.logf("poller shutdown timed out after %s", timeout)
+			}
+		}
 	}
 }
 
